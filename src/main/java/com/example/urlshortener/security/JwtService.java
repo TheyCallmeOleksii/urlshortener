@@ -52,6 +52,7 @@ public class JwtService {
 
     private Claims parseClaims(String token) {
         return Jwts.parser()
+                .zip().remove(Jwts.ZIP.DEF).remove(Jwts.ZIP.GZIP).and()
                 .verifyWith(secretKey)
                 .build()
                 .parseSignedClaims(token)

@@ -45,3 +45,6 @@ http://localhost:8080/swagger-ui.html
 ```
 
 Звіт про покриття: `build/reports/jacoco/test/html/index.html`
+## Безпека
+
+CVE-2026-142242 (jjwt): розпакування стиснених токенів вимкнено в `JwtService`.
