@@ -1,7 +1,5 @@
 package com.example.urlshortener.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,24 +36,12 @@ public class JwtService {
     }
 
     public String extractUsername(String token) {
-        return parseClaims(token).getSubject();
-    }
-
-    public boolean isTokenValid(String token, String username) {
-        try {
-            Claims claims = parseClaims(token);
-            return claims.getSubject().equals(username) && claims.getExpiration().after(new Date());
-        } catch (JwtException | IllegalArgumentException ex) {
-            return false;
-        }
-    }
-
-    private Claims parseClaims(String token) {
         return Jwts.parser()
                 .zip().remove(Jwts.ZIP.DEF).remove(Jwts.ZIP.GZIP).and()
                 .verifyWith(secretKey)
                 .build()
                 .parseSignedClaims(token)
-                .getPayload();
+                .getPayload()
+                .getSubject();
     }
 }
