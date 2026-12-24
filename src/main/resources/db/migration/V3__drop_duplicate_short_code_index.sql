@@ -1,0 +1,1 @@
+DROP INDEX idx_short_urls_short_code;

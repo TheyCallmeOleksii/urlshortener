@@ -1,5 +1,6 @@
 package com.example.urlshortener.url;
 
+import org.hibernate.annotations.DynamicUpdate;
 import com.example.urlshortener.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@DynamicUpdate
 public class ShortUrl {
 
     @Id
