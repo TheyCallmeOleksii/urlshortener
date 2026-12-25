@@ -9,14 +9,14 @@ OpenAPI, JUnit 5, Mockito, Testcontainers, Docker, GitHub Actions.
 
 ## Запуск у Docker
 
-```
-docker compose up -d --build
-```
+1. Створити в корені файл `.env` з рядком `JWT_SECRET=...` (мінімум 32 символи).
+2. Виконати `docker compose up -d --build`.
 
 ## Запуск з IntelliJ IDEA
 
 1. Запустити базу: `docker compose up -d postgres`
-2. Запустити клас `AppLauncher`.
+2. У конфігурації запуску `AppLauncher` додати змінну `SPRING_PROFILES_ACTIVE=local`.
+3. Запустити `AppLauncher`.
 
 ## Документація API
 
@@ -30,11 +30,9 @@ http://localhost:8080/swagger-ui.html
 | DB_NAME | Назва бази (docker compose) | urlshortener |
 | DB_USERNAME | Користувач бази | postgres |
 | DB_PASSWORD | Пароль бази | postgres |
-| JWT_SECRET | Ключ підпису токенів, мінімум 32 байти | навчальний ключ з application.properties |
-| JWT_EXPIRATION_MS | Термін дії токена (запуск з IDE) | 86400000 |
-| APP_BASE_URL | Початок коротких посилань (запуск з IDE) | http://localhost:8080 |
-
-Значення за замовчуванням призначені лише для локального запуску.
+| JWT_SECRET | Ключ підпису токенів, мінімум 32 байти | обов'язкова (крім профілю local) |
+| JWT_EXPIRATION_MS | Термін дії токена | 86400000 |
+| APP_BASE_URL | Початок коротких посилань | http://localhost:8080 |
 
 ## Тести
 
@@ -45,6 +43,7 @@ http://localhost:8080/swagger-ui.html
 ```
 
 Звіт про покриття: `build/reports/jacoco/test/html/index.html`
+
 ## Безпека
 
 CVE-2026-142242 (jjwt): розпакування стиснених токенів вимкнено в `JwtService`.
