@@ -67,7 +67,7 @@ public class ShortUrlService {
         return toResponse(findOwned(shortCode, username));
     }
 
-    public ShortUrlResponse update(String shortCode, CreateShortUrlRequest request, String username) {
+    public ShortUrlResponse update(String shortCode, UpdateShortUrlRequest request, String username) {
         ShortUrl url = findOwned(shortCode, username);
         url.setOriginalUrl(request.originalUrl());
         if (request.expiresAt() != null) {
