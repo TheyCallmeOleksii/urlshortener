@@ -1,5 +1,6 @@
 package com.example.urlshortener;
 
+import com.example.urlshortener.url.ShortCodeGenerator;
 import com.example.urlshortener.url.ShortUrl;
 import com.example.urlshortener.url.ShortUrlRepository;
 import com.example.urlshortener.user.UserRepository;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -18,6 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
 
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,37 +48,66 @@ class UrlShortenerIntegrationTest {
     @Autowired
     private ShortUrlRepository shortUrlRepository;
 
+    @MockitoSpyBean
+    private ShortCodeGenerator shortCodeGenerator;
+
     @Test
     void ownerCanManageLinkAndVisitorCanOpenIt() throws Exception {
         String token = register("owner");
-
-        String response = mockMvc.perform(withToken(post("/api/v1/urls"), token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"originalUrl\":\"https://www.google.com\"}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        String code = JsonPath.read(response, "$.shortCode");
+        String code = createLink(token);
 
         mockMvc.perform(get("/" + code))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("https://www.google.com"));
 
-        mockMvc.perform(withToken(get("/api/v1/urls/" + code), token))
-                .andExpect(jsonPath("$.clickCount").value(1));
         mockMvc.perform(withToken(get("/api/v1/urls"), token))
                 .andExpect(jsonPath("$.length()").value(1));
         mockMvc.perform(withToken(get("/api/v1/urls/active"), token))
                 .andExpect(jsonPath("$.length()").value(1));
 
-        mockMvc.perform(withToken(put("/api/v1/urls/" + code), token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"originalUrl\":\"https://github.com\"}"))
+        mockMvc.perform(updateRequest(code, token))
                 .andExpect(jsonPath("$.originalUrl").value("https://github.com"));
+
+        mockMvc.perform(get("/" + code))
+                .andExpect(redirectedUrl("https://github.com"));
+        mockMvc.perform(withToken(get("/api/v1/urls/" + code), token))
+                .andExpect(jsonPath("$.clickCount").value(2));
 
         mockMvc.perform(withToken(delete("/api/v1/urls/" + code), token))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/" + code))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void strangerCannotAccessForeignLink() throws Exception {
+        String ownerToken = register("victim");
+        String strangerToken = register("stranger");
+        String code = createLink(ownerToken);
+
+        mockMvc.perform(withToken(get("/api/v1/urls/" + code), strangerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(updateRequest(code, strangerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withToken(delete("/api/v1/urls/" + code), strangerToken))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(withToken(get("/api/v1/urls/" + code), ownerToken))
+                .andExpect(jsonPath("$.originalUrl").value("https://www.google.com"));
+    }
+
+    @Test
+    void newCodeIsGeneratedWhenDatabaseRejectsDuplicate() throws Exception {
+        String token = register("collider");
+        doReturn("same123", "same123", "next456").when(shortCodeGenerator).generate();
+
+        String first = createLink(token);
+        String second = createLink(token);
+
+        mockMvc.perform(withToken(get("/api/v1/urls/" + first), token))
+                .andExpect(jsonPath("$.shortCode").value("same123"));
+        mockMvc.perform(withToken(get("/api/v1/urls/" + second), token))
+                .andExpect(jsonPath("$.shortCode").value("next456"));
     }
 
     @Test
@@ -98,7 +130,7 @@ class UrlShortenerIntegrationTest {
         register("student");
 
         mockMvc.perform(authRequest("register", "student", "Password1"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
         mockMvc.perform(authRequest("register", "other", "weak"))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(authRequest("login", "student", "Wrong1234"))
@@ -116,6 +148,21 @@ class UrlShortenerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(response, "$.token");
+    }
+
+    private String createLink(String token) throws Exception {
+        String response = mockMvc.perform(withToken(post("/api/v1/urls"), token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"originalUrl\":\"https://www.google.com\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.shortCode");
+    }
+
+    private MockHttpServletRequestBuilder updateRequest(String code, String token) {
+        return withToken(put("/api/v1/urls/" + code), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://github.com\"}");
     }
 
     private MockHttpServletRequestBuilder authRequest(String action, String username, String password) {
