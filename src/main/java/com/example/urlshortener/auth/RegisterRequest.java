@@ -10,7 +10,7 @@ public record RegisterRequest(
         String username,
 
         @NotBlank(message = "Password is required")
-        @Size(max = 72, message = "Password must be at most 72 characters long")
+        @MaxUtf8Bytes(value = 72, message = "Password must be at most 72 bytes in UTF-8")
         @Pattern(
                 regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$",
                 message = "Password must contain at least 8 characters, "
