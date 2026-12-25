@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -15,7 +16,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -30,23 +30,28 @@ class ShortUrlServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ShortCodeGenerator shortCodeGenerator;
+
     @InjectMocks
     private ShortUrlService shortUrlService;
 
     @Test
-    void createGeneratesNewCodeWhenFirstOneIsTaken() {
+    void createRetriesWithNewCodeAfterCollision() {
         User user = User.builder().username("student").build();
         when(userRepository.findByUsername("student")).thenReturn(Optional.of(user));
-        when(shortUrlRepository.existsByShortCode(anyString())).thenReturn(true, false);
+        when(shortCodeGenerator.generate()).thenReturn("first11", "second2");
         when(shortUrlRepository.save(any(ShortUrl.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(shortUrlRepository.existsByShortCode("first11")).thenReturn(true);
 
         ShortUrlResponse response = shortUrlService.create(
                 new CreateShortUrlRequest("https://www.google.com", null), "student");
 
-        assertEquals(7, response.shortCode().length());
+        assertEquals("second2", response.shortCode());
         assertEquals(response.createdAt().plusDays(30), response.expiresAt());
-        verify(shortUrlRepository, times(2)).existsByShortCode(anyString());
+        verify(shortUrlRepository, times(2)).save(any(ShortUrl.class));
     }
 
     @Test

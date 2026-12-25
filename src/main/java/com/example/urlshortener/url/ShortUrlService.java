@@ -6,10 +6,11 @@ import com.example.urlshortener.user.User;
 import com.example.urlshortener.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -18,17 +19,17 @@ import java.util.List;
 @Transactional
 public class ShortUrlService {
 
-    private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    private static final int CODE_LENGTH = 7;
     private static final int DEFAULT_LIFETIME_DAYS = 30;
+    private static final int MAX_ATTEMPTS = 5;
 
     private final ShortUrlRepository shortUrlRepository;
     private final UserRepository userRepository;
-    private final SecureRandom random = new SecureRandom();
+    private final ShortCodeGenerator shortCodeGenerator;
 
     @Value("${app.base-url}")
     private String baseUrl;
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ShortUrlResponse create(CreateShortUrlRequest request, String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -38,14 +39,13 @@ public class ShortUrlService {
                 : now.plusDays(DEFAULT_LIFETIME_DAYS);
 
         ShortUrl url = ShortUrl.builder()
-                .shortCode(generateUniqueCode())
                 .originalUrl(request.originalUrl())
                 .createdAt(now)
                 .expiresAt(expiresAt)
                 .user(user)
                 .build();
 
-        return toResponse(shortUrlRepository.save(url));
+        return toResponse(saveWithUniqueCode(url));
     }
 
     @Transactional(readOnly = true)
@@ -90,21 +90,24 @@ public class ShortUrlService {
         return url.getOriginalUrl();
     }
 
+    private ShortUrl saveWithUniqueCode(ShortUrl url) {
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            String code = shortCodeGenerator.generate();
+            url.setShortCode(code);
+            try {
+                return shortUrlRepository.save(url);
+            } catch (DataIntegrityViolationException ex) {
+                if (!shortUrlRepository.existsByShortCode(code)) {
+                    throw ex;
+                }
+            }
+        }
+        throw new IllegalStateException("Could not generate a unique short code");
+    }
+
     private ShortUrl findOwned(String shortCode, String username) {
         return shortUrlRepository.findByShortCodeAndUserUsername(shortCode, username)
                 .orElseThrow(() -> new ResourceNotFoundException("Short URL not found"));
-    }
-
-    private String generateUniqueCode() {
-        String code;
-        do {
-            StringBuilder builder = new StringBuilder(CODE_LENGTH);
-            for (int i = 0; i < CODE_LENGTH; i++) {
-                builder.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
-            }
-            code = builder.toString();
-        } while (shortUrlRepository.existsByShortCode(code));
-        return code;
     }
 
     private ShortUrlResponse toResponse(ShortUrl url) {
