@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,11 +13,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/urls")
@@ -35,15 +36,23 @@ public class ShortUrlController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all your short URLs")
-    public List<ShortUrlResponse> getAll(Principal principal) {
-        return shortUrlService.getAll(principal.getName());
+    @Operation(summary = "Get all your short URLs", description = "Newest first, up to 100 per page")
+    public PagedModel<ShortUrlResponse> getAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Principal principal
+    ) {
+        return new PagedModel<>(shortUrlService.getAll(principal.getName(), page, size));
     }
 
     @GetMapping("/active")
-    @Operation(summary = "Get your active short URLs")
-    public List<ShortUrlResponse> getActive(Principal principal) {
-        return shortUrlService.getActive(principal.getName());
+    @Operation(summary = "Get your active short URLs", description = "Newest first, up to 100 per page")
+    public PagedModel<ShortUrlResponse> getActive(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Principal principal
+    ) {
+        return new PagedModel<>(shortUrlService.getActive(principal.getName(), page, size));
     }
 
     @GetMapping("/{shortCode}")

@@ -7,12 +7,15 @@ import com.example.urlshortener.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +24,7 @@ public class ShortUrlService {
 
     private static final int DEFAULT_LIFETIME_DAYS = 30;
     private static final int MAX_ATTEMPTS = 5;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final ShortUrlRepository shortUrlRepository;
     private final UserRepository userRepository;
@@ -49,17 +53,16 @@ public class ShortUrlService {
     }
 
     @Transactional(readOnly = true)
-    public List<ShortUrlResponse> getAll(String username) {
-        return shortUrlRepository.findAllByUserUsername(username).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<ShortUrlResponse> getAll(String username, int page, int size) {
+        return shortUrlRepository.findAllByUserUsername(username, pageRequest(page, size))
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public List<ShortUrlResponse> getActive(String username) {
-        return shortUrlRepository.findAllByUserUsernameAndExpiresAtAfter(username, LocalDateTime.now()).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<ShortUrlResponse> getActive(String username, int page, int size) {
+        return shortUrlRepository
+                .findAllByUserUsernameAndExpiresAtAfter(username, LocalDateTime.now(), pageRequest(page, size))
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +91,13 @@ public class ShortUrlService {
         }
         shortUrlRepository.incrementClickCount(url.getId());
         return url.getOriginalUrl();
+    }
+
+    private Pageable pageRequest(int page, int size) {
+        return PageRequest.of(
+                Math.max(page, 0),
+                Math.clamp(size, 1, MAX_PAGE_SIZE),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
     private ShortUrl saveWithUniqueCode(ShortUrl url) {

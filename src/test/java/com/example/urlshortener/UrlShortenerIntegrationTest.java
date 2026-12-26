@@ -61,9 +61,10 @@ class UrlShortenerIntegrationTest {
                 .andExpect(redirectedUrl("https://www.google.com"));
 
         mockMvc.perform(withToken(get("/api/v1/urls"), token))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
         mockMvc.perform(withToken(get("/api/v1/urls/active"), token))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1));
 
         mockMvc.perform(updateRequest(code, token))
                 .andExpect(jsonPath("$.originalUrl").value("https://github.com"));
