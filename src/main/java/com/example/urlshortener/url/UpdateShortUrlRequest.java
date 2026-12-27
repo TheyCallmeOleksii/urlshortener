@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record UpdateShortUrlRequest(
         @NotBlank(message = "URL is required")
@@ -13,6 +13,6 @@ public record UpdateShortUrlRequest(
         String originalUrl,
 
         @Future(message = "Expiration date must be in the future")
-        LocalDateTime expiresAt
+        Instant expiresAt
 ) {
 }

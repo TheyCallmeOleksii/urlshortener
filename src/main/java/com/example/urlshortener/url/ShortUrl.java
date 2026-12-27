@@ -1,6 +1,5 @@
 package com.example.urlshortener.url;
 
-import org.hibernate.annotations.DynamicUpdate;
 import com.example.urlshortener.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,8 +15,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "short_urls")
@@ -40,10 +40,10 @@ public class ShortUrl {
     private String originalUrl;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "expires_at", nullable = false)
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 
     @Column(name = "click_count", nullable = false)
     private long clickCount;

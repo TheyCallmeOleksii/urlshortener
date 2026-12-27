@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 
 public interface ShortUrlRepository extends JpaRepository<ShortUrl, Long> {
@@ -20,7 +20,7 @@ public interface ShortUrlRepository extends JpaRepository<ShortUrl, Long> {
 
     Page<ShortUrl> findAllByUserUsername(String username, Pageable pageable);
 
-    Page<ShortUrl> findAllByUserUsernameAndExpiresAtAfter(String username, LocalDateTime moment, Pageable pageable);
+    Page<ShortUrl> findAllByUserUsernameAndExpiresAtAfter(String username, Instant moment, Pageable pageable);
 
     @Modifying
     @Query("update ShortUrl s set s.clickCount = s.clickCount + 1 where s.id = :id")

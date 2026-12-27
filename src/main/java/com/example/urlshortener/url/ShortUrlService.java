@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -39,10 +40,10 @@ public class ShortUrlService {
     public ShortUrlResponse create(CreateShortUrlRequest request, String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiresAt = request.expiresAt() != null
+        Instant now = Instant.now();
+        Instant expiresAt = request.expiresAt() != null
                 ? request.expiresAt()
-                : now.plusDays(DEFAULT_LIFETIME_DAYS);
+                : now.plus(DEFAULT_LIFETIME_DAYS, ChronoUnit.DAYS);
 
         return toResponse(saveWithUniqueCode(request.originalUrl(), now, expiresAt, user));
     }
@@ -56,7 +57,7 @@ public class ShortUrlService {
     @Transactional(readOnly = true)
     public Page<ShortUrlResponse> getActive(String username, int page, int size) {
         return shortUrlRepository
-                .findAllByUserUsernameAndExpiresAtAfter(username, LocalDateTime.now(), pageRequest(page, size))
+                .findAllByUserUsernameAndExpiresAtAfter(username, Instant.now(), pageRequest(page, size))
                 .map(this::toResponse);
     }
 
@@ -81,7 +82,7 @@ public class ShortUrlService {
     public URI resolve(String shortCode) {
         ShortUrl url = shortUrlRepository.findByShortCode(shortCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Short URL not found"));
-        if (!url.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!url.getExpiresAt().isAfter(Instant.now())) {
             throw new LinkExpiredException("Short URL has expired");
         }
         URI target = URI.create(url.getOriginalUrl());
@@ -98,8 +99,8 @@ public class ShortUrlService {
                 Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
-    private ShortUrl saveWithUniqueCode(String originalUrl, LocalDateTime createdAt,
-                                        LocalDateTime expiresAt, User user) {
+    private ShortUrl saveWithUniqueCode(String originalUrl, Instant createdAt,
+                                        Instant expiresAt, User user) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             ShortUrl url = ShortUrl.builder()
                     .shortCode(shortCodeGenerator.generate())

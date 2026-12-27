@@ -1,13 +1,13 @@
 package com.example.urlshortener.url;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ShortUrlResponse(
         String shortCode,
         String shortUrl,
         String originalUrl,
-        LocalDateTime createdAt,
-        LocalDateTime expiresAt,
+        Instant createdAt,
+        Instant expiresAt,
         long clickCount,
         String username
 ) {

@@ -18,7 +18,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -117,8 +118,8 @@ class UrlShortenerIntegrationTest {
         shortUrlRepository.save(ShortUrl.builder()
                 .shortCode("old1234")
                 .originalUrl("https://www.google.com")
-                .createdAt(LocalDateTime.now().minusDays(2))
-                .expiresAt(LocalDateTime.now().minusDays(1))
+                .createdAt(Instant.now().minus(2, ChronoUnit.DAYS))
+                .expiresAt(Instant.now().minus(1, ChronoUnit.DAYS))
                 .user(userRepository.findByUsername("expired").orElseThrow())
                 .build());
 

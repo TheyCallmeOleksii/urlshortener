@@ -11,7 +11,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,7 +52,7 @@ class ShortUrlServiceTest {
                 new CreateShortUrlRequest("https://www.google.com", null), "student");
 
         assertEquals("second2", response.shortCode());
-        assertEquals(response.createdAt().plusDays(30), response.expiresAt());
+        assertEquals(response.createdAt().plus(30, ChronoUnit.DAYS), response.expiresAt());
         verify(shortUrlRepository, times(2)).save(any(ShortUrl.class));
     }
 
@@ -59,7 +60,7 @@ class ShortUrlServiceTest {
     void resolveDoesNotCountClickForExpiredLink() {
         ShortUrl url = ShortUrl.builder()
                 .id(1L)
-                .expiresAt(LocalDateTime.now().minusMinutes(1))
+                .expiresAt(Instant.now().minus(1, ChronoUnit.MINUTES))
                 .build();
         when(shortUrlRepository.findByShortCode("old1234")).thenReturn(Optional.of(url));
 
@@ -72,7 +73,7 @@ class ShortUrlServiceTest {
         ShortUrl url = ShortUrl.builder()
                 .id(1L)
                 .originalUrl("https://www.google.com")
-                .expiresAt(LocalDateTime.now().plusDays(1))
+                .expiresAt(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build();
         when(shortUrlRepository.findByShortCode("gone123")).thenReturn(Optional.of(url));
         when(shortUrlRepository.incrementClickCount(1L)).thenReturn(0);
