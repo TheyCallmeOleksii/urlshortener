@@ -139,7 +139,8 @@ class UrlShortenerIntegrationTest {
         mockMvc.perform(authRequest("login", "student", "Password1"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/urls"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication is required"));
         mockMvc.perform(withToken(get("/api/v1/urls"), "bad-token"))
                 .andExpect(status().isUnauthorized());
     }
