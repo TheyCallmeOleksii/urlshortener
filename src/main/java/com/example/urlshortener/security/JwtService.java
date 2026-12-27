@@ -1,5 +1,6 @@
 package com.example.urlshortener.security;
 
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +15,7 @@ public class JwtService {
 
     private final SecretKey secretKey;
     private final long expirationMs;
+    private final JwtParser jwtParser;
 
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
@@ -21,6 +23,10 @@ public class JwtService {
     ) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
+        this.jwtParser = Jwts.parser()
+                .zip().remove(Jwts.ZIP.DEF).remove(Jwts.ZIP.GZIP).and()
+                .verifyWith(secretKey)
+                .build();
     }
 
     public String generateToken(String username) {
@@ -36,11 +42,7 @@ public class JwtService {
     }
 
     public String extractUsername(String token) {
-        return Jwts.parser()
-                .zip().remove(Jwts.ZIP.DEF).remove(Jwts.ZIP.GZIP).and()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(token)
+        return jwtParser.parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
     }
