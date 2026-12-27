@@ -36,6 +36,11 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
     }
 
+    @ExceptionHandler(ShortCodeGenerationException.class)
+    public ResponseEntity<ApiErrorResponse> handleCodeGeneration(ShortCodeGenerationException ex) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), Map.of());
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiErrorResponse> handleBadCredentials() {
         return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid username or password", Map.of());

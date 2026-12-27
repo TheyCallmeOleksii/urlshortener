@@ -2,6 +2,7 @@ package com.example.urlshortener.url;
 
 import com.example.urlshortener.common.LinkExpiredException;
 import com.example.urlshortener.common.ResourceNotFoundException;
+import com.example.urlshortener.common.ShortCodeGenerationException;
 import com.example.urlshortener.user.User;
 import com.example.urlshortener.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.time.LocalDateTime;
 
 @Service
@@ -42,14 +44,7 @@ public class ShortUrlService {
                 ? request.expiresAt()
                 : now.plusDays(DEFAULT_LIFETIME_DAYS);
 
-        ShortUrl url = ShortUrl.builder()
-                .originalUrl(request.originalUrl())
-                .createdAt(now)
-                .expiresAt(expiresAt)
-                .user(user)
-                .build();
-
-        return toResponse(saveWithUniqueCode(url));
+        return toResponse(saveWithUniqueCode(request.originalUrl(), now, expiresAt, user));
     }
 
     @Transactional(readOnly = true)
@@ -83,14 +78,17 @@ public class ShortUrlService {
         shortUrlRepository.delete(findOwned(shortCode, username));
     }
 
-    public String resolve(String shortCode) {
+    public URI resolve(String shortCode) {
         ShortUrl url = shortUrlRepository.findByShortCode(shortCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Short URL not found"));
         if (!url.getExpiresAt().isAfter(LocalDateTime.now())) {
             throw new LinkExpiredException("Short URL has expired");
         }
-        shortUrlRepository.incrementClickCount(url.getId());
-        return url.getOriginalUrl();
+        URI target = URI.create(url.getOriginalUrl());
+        if (shortUrlRepository.incrementClickCount(url.getId()) == 0) {
+            throw new ResourceNotFoundException("Short URL not found");
+        }
+        return target;
     }
 
     private Pageable pageRequest(int page, int size) {
@@ -100,19 +98,25 @@ public class ShortUrlService {
                 Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
-    private ShortUrl saveWithUniqueCode(ShortUrl url) {
+    private ShortUrl saveWithUniqueCode(String originalUrl, LocalDateTime createdAt,
+                                        LocalDateTime expiresAt, User user) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            String code = shortCodeGenerator.generate();
-            url.setShortCode(code);
+            ShortUrl url = ShortUrl.builder()
+                    .shortCode(shortCodeGenerator.generate())
+                    .originalUrl(originalUrl)
+                    .createdAt(createdAt)
+                    .expiresAt(expiresAt)
+                    .user(user)
+                    .build();
             try {
                 return shortUrlRepository.save(url);
             } catch (DataIntegrityViolationException ex) {
-                if (!shortUrlRepository.existsByShortCode(code)) {
+                if (!shortUrlRepository.existsByShortCode(url.getShortCode())) {
                     throw ex;
                 }
             }
         }
-        throw new IllegalStateException("Could not generate a unique short code");
+        throw new ShortCodeGenerationException();
     }
 
     private ShortUrl findOwned(String shortCode, String username) {

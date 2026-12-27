@@ -1,6 +1,7 @@
 package com.example.urlshortener.url;
 
 import com.example.urlshortener.common.LinkExpiredException;
+import com.example.urlshortener.common.ResourceNotFoundException;
 import com.example.urlshortener.user.User;
 import com.example.urlshortener.user.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -64,5 +65,18 @@ class ShortUrlServiceTest {
 
         assertThrows(LinkExpiredException.class, () -> shortUrlService.resolve("old1234"));
         verify(shortUrlRepository, never()).incrementClickCount(1L);
+    }
+
+    @Test
+    void resolveFailsWhenLinkWasDeletedMeanwhile() {
+        ShortUrl url = ShortUrl.builder()
+                .id(1L)
+                .originalUrl("https://www.google.com")
+                .expiresAt(LocalDateTime.now().plusDays(1))
+                .build();
+        when(shortUrlRepository.findByShortCode("gone123")).thenReturn(Optional.of(url));
+        when(shortUrlRepository.incrementClickCount(1L)).thenReturn(0);
+
+        assertThrows(ResourceNotFoundException.class, () -> shortUrlService.resolve("gone123"));
     }
 }

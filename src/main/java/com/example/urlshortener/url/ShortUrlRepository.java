@@ -24,5 +24,5 @@ public interface ShortUrlRepository extends JpaRepository<ShortUrl, Long> {
 
     @Modifying
     @Query("update ShortUrl s set s.clickCount = s.clickCount + 1 where s.id = :id")
-    void incrementClickCount(@Param("id") Long id);
+    int incrementClickCount(@Param("id") Long id);
 }
