@@ -1,12 +1,12 @@
 package com.example.urlshortener.common;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 public record ApiErrorResponse(
         int status,
         String message,
-        LocalDateTime timestamp,
+        Instant timestamp,
         Map<String, String> errors
 ) {
 }

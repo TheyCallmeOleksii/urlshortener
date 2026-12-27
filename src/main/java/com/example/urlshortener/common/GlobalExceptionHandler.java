@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -68,7 +68,7 @@ public class GlobalExceptionHandler {
             String message,
             Map<String, String> errors
     ) {
-        ApiErrorResponse body = new ApiErrorResponse(status.value(), message, LocalDateTime.now(), errors);
+        ApiErrorResponse body = new ApiErrorResponse(status.value(), message, Instant.now(), errors);
         return ResponseEntity.status(status).body(body);
     }
 }

@@ -14,7 +14,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 @Component
@@ -38,7 +38,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     private void write(HttpServletResponse response, HttpStatus status, String message) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        ApiErrorResponse body = new ApiErrorResponse(status.value(), message, LocalDateTime.now(), Map.of());
+        ApiErrorResponse body = new ApiErrorResponse(status.value(), message, Instant.now(), Map.of());
         objectMapper.writeValue(response.getOutputStream(), body);
     }
 }
