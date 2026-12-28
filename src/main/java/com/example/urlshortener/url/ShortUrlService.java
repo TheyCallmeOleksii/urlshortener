@@ -28,6 +28,8 @@ public class ShortUrlService {
     private static final int DEFAULT_LIFETIME_DAYS = 30;
     private static final int MAX_ATTEMPTS = 5;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String EXPIRED_MESSAGE = "Short URL has expired";
+    private static final String NOT_FOUND_MESSAGE = "Short URL not found";
 
     private final ShortUrlRepository shortUrlRepository;
     private final UserRepository userRepository;
@@ -81,13 +83,16 @@ public class ShortUrlService {
 
     public URI resolve(String shortCode) {
         ShortUrl url = shortUrlRepository.findByShortCode(shortCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Short URL not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
         if (!url.getExpiresAt().isAfter(Instant.now())) {
-            throw new LinkExpiredException("Short URL has expired");
+            throw new LinkExpiredException(EXPIRED_MESSAGE);
         }
         URI target = URI.create(url.getOriginalUrl());
-        if (shortUrlRepository.incrementClickCount(url.getId()) == 0) {
-            throw new ResourceNotFoundException("Short URL not found");
+        if (shortUrlRepository.incrementClickCount(url.getId(), Instant.now()) == 0) {
+            if (shortUrlRepository.existsById(url.getId())) {
+                throw new LinkExpiredException(EXPIRED_MESSAGE);
+            }
+            throw new ResourceNotFoundException(NOT_FOUND_MESSAGE);
         }
         return target;
     }
@@ -96,7 +101,7 @@ public class ShortUrlService {
         return PageRequest.of(
                 Math.max(page, 0),
                 Math.clamp(size, 1, MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
     }
 
     private ShortUrl saveWithUniqueCode(String originalUrl, Instant createdAt,
@@ -122,7 +127,7 @@ public class ShortUrlService {
 
     private ShortUrl findOwned(String shortCode, String username) {
         return shortUrlRepository.findByShortCodeAndUserUsername(shortCode, username)
-                .orElseThrow(() -> new ResourceNotFoundException("Short URL not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND_MESSAGE));
     }
 
     private ShortUrlResponse toResponse(ShortUrl url) {

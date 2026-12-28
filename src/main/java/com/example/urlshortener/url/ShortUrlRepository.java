@@ -23,6 +23,6 @@ public interface ShortUrlRepository extends JpaRepository<ShortUrl, Long> {
     Page<ShortUrl> findAllByUserUsernameAndExpiresAtAfter(String username, Instant moment, Pageable pageable);
 
     @Modifying
-    @Query("update ShortUrl s set s.clickCount = s.clickCount + 1 where s.id = :id")
-    int incrementClickCount(@Param("id") Long id);
+    @Query("update ShortUrl s set s.clickCount = s.clickCount + 1 where s.id = :id and s.expiresAt > :now")
+    int incrementClickCount(@Param("id") Long id, @Param("now") Instant now);
 }

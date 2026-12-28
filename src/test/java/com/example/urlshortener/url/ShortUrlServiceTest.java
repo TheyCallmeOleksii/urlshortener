@@ -18,6 +18,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -65,19 +66,31 @@ class ShortUrlServiceTest {
         when(shortUrlRepository.findByShortCode("old1234")).thenReturn(Optional.of(url));
 
         assertThrows(LinkExpiredException.class, () -> shortUrlService.resolve("old1234"));
-        verify(shortUrlRepository, never()).incrementClickCount(1L);
+        verify(shortUrlRepository, never()).incrementClickCount(eq(1L), any(Instant.class));
     }
 
     @Test
     void resolveFailsWhenLinkWasDeletedMeanwhile() {
+        givenActiveLinkThatCannotBeCounted();
+
+        assertThrows(ResourceNotFoundException.class, () -> shortUrlService.resolve("gone123"));
+    }
+
+    @Test
+    void resolveFailsWhenLinkExpiredMeanwhile() {
+        givenActiveLinkThatCannotBeCounted();
+        when(shortUrlRepository.existsById(1L)).thenReturn(true);
+
+        assertThrows(LinkExpiredException.class, () -> shortUrlService.resolve("gone123"));
+    }
+
+    private void givenActiveLinkThatCannotBeCounted() {
         ShortUrl url = ShortUrl.builder()
                 .id(1L)
                 .originalUrl("https://www.google.com")
                 .expiresAt(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build();
         when(shortUrlRepository.findByShortCode("gone123")).thenReturn(Optional.of(url));
-        when(shortUrlRepository.incrementClickCount(1L)).thenReturn(0);
-
-        assertThrows(ResourceNotFoundException.class, () -> shortUrlService.resolve("gone123"));
+        when(shortUrlRepository.incrementClickCount(eq(1L), any(Instant.class))).thenReturn(0);
     }
 }
