@@ -26,6 +26,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      LEGACY_TIME_ZONE: ${LEGACY_TIME_ZONE:-UTC}
     ports:
       - "8080:8080"
     depends_on:
